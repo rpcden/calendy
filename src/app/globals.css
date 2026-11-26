@@ -1,0 +1,197 @@
+@import "tailwindcss";
+
+@theme {
+  --color-midnight: #0d1030;
+  --color-midnight-2: #141845;
+  --color-plum: #2a1252;
+  --color-plum-2: #3a1a6e;
+  --color-charcoal: #1a1a24;
+  --color-charcoal-2: #24242f;
+  --color-bone: #f3eee3;
+  --color-bone-dim: #b9b6c9;
+  --color-volt: #2f5bff;
+  --color-flame: #ff6a1a;
+  --color-acid: #e4ff3a;
+  --color-fuchsia: #ff2e93;
+
+  --font-display: "Bricolage Grotesque Variable", "Arial Narrow", sans-serif;
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  background: var(--color-midnight);
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-midnight);
+  color: var(--color-bone);
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--color-acid);
+  color: var(--color-midnight);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-acid);
+  outline-offset: 3px;
+}
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 0.9;
+}
+
+.display-md {
+  font-family: var(--font-display);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+}
+
+/* Buttons */
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.95rem 1.6rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+  border-radius: 999px;
+  overflow: hidden;
+  isolation: isolate;
+  transition: transform 0.2s ease, color 0.25s ease;
+  cursor: pointer;
+}
+.btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: translateY(101%);
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.btn:hover::before {
+  transform: translateY(0);
+}
+.btn:active {
+  transform: scale(0.98);
+}
+.btn-primary {
+  background: var(--color-flame);
+  color: var(--color-midnight);
+}
+.btn-primary::before {
+  background: var(--color-acid);
+}
+.btn-ghost {
+  box-shadow: inset 0 0 0 2px var(--color-bone);
+  color: var(--color-bone);
+}
+.btn-ghost::before {
+  background: var(--color-bone);
+}
+.btn-ghost:hover {
+  color: var(--color-midnight);
+}
+.btn[disabled] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* Text link with sliding underline */
+.link {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0% 2px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  transition: background-size 0.3s ease;
+}
+.link:hover,
+.link[aria-current="page"] {
+  background-size: 100% 2px;
+}
+
+/* Form fields */
+.field {
+  width: 100%;
+  background: rgba(243, 238, 227, 0.06);
+  border: 0;
+  border-bottom: 2px solid rgba(243, 238, 227, 0.28);
+  padding: 0.85rem 0.9rem;
+  color: var(--color-bone);
+  font: inherit;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.field::placeholder {
+  color: rgba(243, 238, 227, 0.4);
+}
+.field:focus {
+  outline: none;
+  border-bottom-color: var(--color-acid);
+  background: rgba(243, 238, 227, 0.1);
+}
+select.field option {
+  background: var(--color-midnight);
+  color: var(--color-bone);
+}
+
+/* Hero calendar swings once from its nail on load */
+@keyframes swing {
+  0% { transform: rotate(-9deg); }
+  18% { transform: rotate(6deg); }
+  36% { transform: rotate(-3.5deg); }
+  54% { transform: rotate(2deg); }
+  72% { transform: rotate(-1deg); }
+  100% { transform: rotate(0.6deg); }
+}
+.swing {
+  transform-origin: 50% 0;
+  animation: swing 2.6s cubic-bezier(0.3, 0.6, 0.4, 1) 0.15s both;
+}
+
+/* Calendar lifts on hover inside a product card */
+.lift {
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.group:hover .lift {
+  transform: translateY(-10px) rotate(-1.5deg);
+}
+
+/* Accordion */
+details > summary {
+  list-style: none;
+  cursor: pointer;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details .plus {
+  transition: transform 0.3s ease;
+}
+details[open] .plus {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .swing { animation: none; }
+  .lift, .btn, .btn::before, .link { transition: none; }
+  .group:hover .lift { transform: none; }
+}
