@@ -6,6 +6,9 @@ export const metadata: Metadata = {
   description: "Reserve the VK Edition 2027 Journey Edition calendar. Official launch 5 December 2026.",
 };
 
+// Rendered per request so the first paint never shows an expired pre-order price.
+export const dynamic = "force-dynamic";
+
 export default function VKJourneyEditionPage() {
-  return <VKJourneyProduct />;
+  return <VKJourneyProduct serverNow={Date.now()} />;
 }
