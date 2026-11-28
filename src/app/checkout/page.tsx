@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Script from "next/script";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useCart } from "@/lib/cart";
 import { lineDetail, lineTitle, lineUnitPrice, totals } from "@/lib/pricing";
 import { formatINR } from "@/lib/format";
@@ -24,7 +24,10 @@ export default function CheckoutPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [orderId, setOrderId] = useState<string | null>(null);
-  const [checkoutKey] = useState(() => typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+  // One saved order per distinct checkout (method, details, cart and total), reused on retry.
+  const attempts = useRef(new Map<string, { key: string; id: string | null }>());
+  // Set when money may already have moved, to stop a second payment.
+  const [paymentHeld, setPaymentHeld] = useState(false);
   const [form, setForm] = useState({
     name: "", phone: "", email: "", address: "", city: "", state: "Gujarat", pincode: "",
   });
@@ -57,6 +60,7 @@ export default function CheckoutPage() {
       body: JSON.stringify({ orderId: id }),
     });
     const data = await res.json();
+    if (data.alreadyPaid) setPaymentHeld(true);
     if (!res.ok) throw new Error(data.error || "Could not start the payment.");
     if (!window.Razorpay) throw new Error("The payment window did not load. Check your connection and try again.");
 
@@ -71,7 +75,7 @@ export default function CheckoutPage() {
       modal: {
         ondismiss: () => {
           setBusy(false);
-          setError("Payment was not completed. Your order is saved, press Pay now to try again, or switch to Cash on Delivery.");
+          setError("Payment was not completed. Your order is saved. Press the pay button to try again, or choose the other payment method.");
         },
       },
       handler: async (r: Record<string, string>) => {
@@ -79,12 +83,13 @@ export default function CheckoutPage() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ orderId: id, ...r }),
-        });
-        if (v.ok) {
+        }).catch(() => null);
+        if (v?.ok) {
           await finish(id);
         } else {
           setBusy(false);
-          setError("We could not verify your payment. If money was deducted, message us with order " + id + ".");
+          setPaymentHeld(true);
+          setError("We could not verify your payment. Do not pay again. If money was deducted, message us with order " + id + ".");
         }
       },
     });
@@ -96,24 +101,39 @@ export default function CheckoutPage() {
     setError("");
     setBusy(true);
     try {
-      let id = orderId;
-      if (!id || method === "cod") {
+      const fingerprint = JSON.stringify([method, form, lines, totals(lines, method).total]);
+      let attempt = attempts.current.get(fingerprint);
+      if (!attempt) {
+        attempt = { key: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`, id: null };
+        attempts.current.set(fingerprint, attempt);
+      }
+      // Never start another payment if an earlier attempt on this page has already been paid.
+      for (const earlier of attempts.current.values()) {
+        if (earlier === attempt || !earlier.id) continue;
+        const res = await fetch("/api/razorpay/order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderId: earlier.id, checkOnly: true }),
+        });
+        if (res.ok || res.status === 503) continue; // 503: online payments are not configured.
+        const data = await res.json().catch(() => ({}));
+        if (data.alreadyPaid) setPaymentHeld(true);
+        throw new Error(data.error || "Could not check your earlier payment attempt. Please try again.");
+      }
+      if (!attempt.id) {
         const res = await fetch("/api/orders", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ customer: form, items: lines, paymentMethod: method, checkoutKey }),
+          body: JSON.stringify({ customer: form, items: lines, paymentMethod: method, checkoutKey: attempt.key }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Could not place the order.");
-        id = data.id as string;
-        setOrderId(id);
+        attempt.id = data.id as string;
       }
-      if (method === "cod") {
-        if (lines.some((line) => line.kind === "vk-edition")) await payOnline(id!);
-        else await finish(id!);
-      } else {
-        await payOnline(id!);
-      }
+      const id = attempt.id;
+      setOrderId(id);
+      if (method === "cod" && !lines.some((line) => line.kind === "vk-edition")) await finish(id);
+      else await payOnline(id);
     } catch (err) {
       setBusy(false);
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
@@ -121,6 +141,37 @@ export default function CheckoutPage() {
   }
 
   const label = "block pb-1 font-semibold";
+  const summary = (
+    <>
+      <h2 className="display-md text-3xl">Your order</h2>
+      <ul className="mt-5 divide-y divide-bone/15">
+        {lines.map((l) => (
+          <li key={l.key} className="flex justify-between gap-4 py-3">
+            <div>
+              <p className="font-semibold">{lineTitle(l)} <span className="text-bone-dim">× {l.qty}</span></p>
+              <p className="text-sm text-bone-dim">{lineDetail(l)}</p>
+            </div>
+            <p>{formatINR(lineUnitPrice(l) * l.qty)}</p>
+          </li>
+        ))}
+      </ul>
+      <dl className="mt-5 space-y-2 border-t border-bone/15 pt-5">
+        <div className="flex justify-between"><dt className="text-bone-dim">Subtotal</dt><dd>{formatINR(t.subtotal)}</dd></div>
+        {lines.some((line) => line.kind === "vk-edition") && <>
+          <div className="flex justify-between"><dt className="text-bone-dim">Pre-order discount</dt><dd>{formatINR(lines.reduce((sum,line)=>line.kind === "vk-edition" ? sum + ((line.regular_price ?? (line.size === "large" ? 1999 : 1499)) - lineUnitPrice(line)) * line.qty : sum,0))}</dd></div>
+          <div className="flex justify-between"><dt className="text-bone-dim">{method === "cod" ? "Booking amount due now" : "Amount due now"}</dt><dd>{formatINR(method === "cod" ? t.bookingAmount : t.total)}</dd></div>
+          {method === "cod" && <div className="flex justify-between font-semibold"><dt>Remaining COD amount</dt><dd>{formatINR(t.remainingCod)}</dd></div>}
+          <div className="flex justify-between"><dt className="text-bone-dim">Payment method</dt><dd>{method === "cod" ? "COD + booking advance" : "Prepaid"}</dd></div>
+        </>}
+        <div className="flex justify-between"><dt className="text-bone-dim">Delivery</dt><dd>{t.shipping === 0 ? "Free" : formatINR(t.shipping)}</dd></div>
+        {t.codFee > 0 && (
+          <div className="flex justify-between"><dt className="text-bone-dim">Cash on Delivery fee</dt><dd>{formatINR(t.codFee)}</dd></div>
+        )}
+        <div className="flex justify-between pt-3 text-xl font-semibold"><dt>Total</dt><dd className="text-acid">{formatINR(t.total)}</dd></div>
+      </dl>
+      <p className="mt-4 text-sm text-bone-dim">{lines.some((line) => line.kind === "vk-edition") ? "Pre-orders begin dispatching within 2–3 days after official launch. Dispatch is not a delivery date." : `Delivered in ${SHIPPING.days}.`}</p>
+    </>
+  );
 
   return (
     <div className="mx-auto grid max-w-[1500px] gap-14 px-5 pt-14 md:grid-cols-[1.3fr_1fr] md:gap-20 md:px-10 md:pt-20">
@@ -181,43 +232,19 @@ export default function CheckoutPage() {
           <p role="alert" className="mt-6 border-l-4 border-fuchsia bg-fuchsia/10 p-4">{error}</p>
         )}
 
-        <button type="submit" className="btn btn-primary mt-8 w-full sm:w-auto" disabled={busy}>
+        <div className="mt-8 bg-charcoal p-5 md:hidden">{summary}</div>
+
+        <button type="submit" className="btn btn-primary mt-8 w-full sm:w-auto" disabled={busy || paymentHeld}>
           {busy ? "Please wait" : method === "cod" && lines.some((line) => line.kind === "vk-edition") ? `Pay booking, ${formatINR(t.bookingAmount)}` : method === "cod" ? `Place order, ${formatINR(t.total)}` : orderId ? `Pay now, ${formatINR(t.total)}` : `Pay ${formatINR(t.total)}`}
         </button>
         <p className="mt-4 text-sm text-bone-dim">
           Payments are handled by Razorpay. We never see or store your card or UPI details.
         </p>
-        {lines.some((line) => line.kind === "vk-edition") && <p className="mt-4 border-l-2 border-flame bg-flame/10 p-4 text-sm">Official Launch: 5 December 2026. Pre-orders are scheduled to begin dispatch within 2–3 days after launch. COD requires ₹500 per calendar as advance; remaining COD amount {formatINR(t.remainingCod)} is collected at delivery.</p>}
+        {lines.some((line) => line.kind === "vk-edition") && <p className="mt-4 border-l-2 border-flame bg-flame/10 p-4 text-sm">Official Launch: 5 December 2026. Pre-orders are scheduled to begin dispatch within 2–3 days after launch.{method === "cod" && <> COD requires ₹500 per calendar as advance; remaining COD amount {formatINR(t.remainingCod)} is collected at delivery.</>}</p>}
       </form>
 
-      <aside className="self-start bg-charcoal p-7 md:sticky md:top-28">
-        <h2 className="display-md text-3xl">Your order</h2>
-        <ul className="mt-5 divide-y divide-bone/15">
-          {lines.map((l) => (
-            <li key={l.key} className="flex justify-between gap-4 py-3">
-              <div>
-                <p className="font-semibold">{lineTitle(l)} <span className="text-bone-dim">× {l.qty}</span></p>
-                <p className="text-sm text-bone-dim">{lineDetail(l)}</p>
-              </div>
-              <p>{formatINR(lineUnitPrice(l) * l.qty)}</p>
-            </li>
-          ))}
-        </ul>
-        <dl className="mt-5 space-y-2 border-t border-bone/15 pt-5">
-          <div className="flex justify-between"><dt className="text-bone-dim">Subtotal</dt><dd>{formatINR(t.subtotal)}</dd></div>
-          {lines.some((line) => line.kind === "vk-edition") && <>
-            <div className="flex justify-between"><dt className="text-bone-dim">Pre-order discount</dt><dd>{formatINR(lines.reduce((sum,line)=>line.kind === "vk-edition" ? sum + ((line.regular_price ?? (line.size === "large" ? 1999 : 1499)) - lineUnitPrice(line)) * line.qty : sum,0))}</dd></div>
-            <div className="flex justify-between"><dt className="text-bone-dim">Booking amount paid now</dt><dd>{formatINR(method === "cod" ? t.bookingAmount : t.total)}</dd></div>
-            {method === "cod" && <div className="flex justify-between font-semibold"><dt>Remaining COD amount</dt><dd>{formatINR(t.remainingCod)}</dd></div>}
-            <div className="flex justify-between"><dt className="text-bone-dim">Payment method</dt><dd>{method === "cod" ? "COD + booking advance" : "Prepaid"}</dd></div>
-          </>}
-          <div className="flex justify-between"><dt className="text-bone-dim">Delivery</dt><dd>{t.shipping === 0 ? "Free" : formatINR(t.shipping)}</dd></div>
-          {t.codFee > 0 && (
-            <div className="flex justify-between"><dt className="text-bone-dim">Cash on Delivery fee</dt><dd>{formatINR(t.codFee)}</dd></div>
-          )}
-          <div className="flex justify-between pt-3 text-xl font-semibold"><dt>Total</dt><dd className="text-acid">{formatINR(t.total)}</dd></div>
-        </dl>
-        <p className="mt-4 text-sm text-bone-dim">{lines.some((line) => line.kind === "vk-edition") ? "Pre-orders begin dispatching within 2–3 days after official launch. Dispatch is not a delivery date." : `Delivered in ${SHIPPING.days}.`}</p>
+      <aside className="hidden self-start bg-charcoal p-7 md:sticky md:top-28 md:block">
+        {summary}
       </aside>
     </div>
   );

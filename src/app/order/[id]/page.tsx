@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getOrder, type OrderStatus } from "@/lib/orders-store";
-import { lineDetail, lineTitle, lineUnitPrice, VK_CANCELLATION_PER_CALENDAR } from "@/lib/pricing";
+import { lineDetail, lineTitle, lineUnitPrice } from "@/lib/pricing";
 import { formatINR } from "@/lib/format";
 import { SHIPPING } from "@/lib/site";
 import VKCancelForm from "@/components/VKCancelForm";
@@ -36,22 +36,43 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const hasCustom = order.items.some((i) => i.kind === "custom");
   const hasVk = order.items.some((i) => i.kind === "vk-edition");
   const firstName = order.customer.name.split(" ")[0];
-  const paymentLine =
-    order.payment_method === "cod"
-      ? hasVk ? `COD booking confirmed. ${formatINR(order.booking_amount ?? 0)} booking amount paid; ${formatINR(order.remaining_cod ?? 0)} remaining at delivery.` : `Cash on Delivery. Pay ${formatINR(order.total)} when it arrives.`
-      : order.payment_status === "paid"
-        ? "Paid online."
-        : "Online payment pending. If you were charged, message us with your order number.";
+  const cod = order.payment_method === "cod";
+  const paid = order.payment_status === "paid";
+  // Prepaid orders and VK Edition COD bookings are not confirmed until a payment is verified.
+  const awaitingPayment = (!cod || hasVk) && !paid;
+  const amountDue = cod ? order.booking_amount ?? 0 : order.total;
+  const cancellation = order.cancellation && order.cancellation.status !== "rejected" ? order.cancellation : null;
+  const cancelledLine = order.items.find((line) => line.key === order.cancellation?.line_key);
+  const paymentLine = awaitingPayment
+    ? cancelled
+      ? "No payment is confirmed for this order. If money was deducted, message us with your order number."
+      : cod
+        ? `COD booking payment of ${formatINR(amountDue)} is not confirmed.`
+        : "Online payment pending. If you were charged, message us with your order number."
+    : cancelled
+      ? paid ? `Payment of ${formatINR(amountDue)} was received for this order.` : "This order was cancelled."
+      : cod
+        ? hasVk
+          ? cancellation
+            ? `COD booking confirmed. ${formatINR(order.booking_amount ?? 0)} booking amount paid. If your cancellation is approved, ${formatINR(cancellation.remaining_cod ?? order.remaining_cod ?? 0)} remains at delivery.`
+            : `COD booking confirmed. ${formatINR(order.booking_amount ?? 0)} booking amount paid; ${formatINR(order.remaining_cod ?? 0)} remaining at delivery.`
+          : `Cash on Delivery. Pay ${formatINR(order.total)} when it arrives.`
+        : "Paid online.";
 
   return (
     <div className="mx-auto grid max-w-[1500px] gap-14 px-5 pt-14 md:grid-cols-[1.2fr_1fr] md:gap-20 md:px-10 md:pt-20">
       <div>
         <h1 className="display text-[clamp(3.2rem,8vw,7.5rem)]">
-          {cancelled ? "Order cancelled" : `Thanks, ${firstName}`}
+          {cancelled ? "Order cancelled" : awaitingPayment ? "Payment pending" : `Thanks, ${firstName}`}
         </h1>
         <p className="mt-6 text-xl text-bone-dim">
           Order <span className="font-semibold text-acid">{order.id}</span>. Keep this number to track your calendars.
         </p>
+        {awaitingPayment && !cancelled && (
+          <p role="status" className="mt-6 max-w-xl border-l-4 border-fuchsia bg-fuchsia/10 p-4">
+            This order is not confirmed because we have not verified your {formatINR(amountDue)} payment. If money was deducted, do not pay again; message us with your order number.
+          </p>
+        )}
         {hasCustom && !cancelled && (
           <p className="mt-6 max-w-xl border-l-4 border-flame bg-flame/10 p-4">
             Your personalised calendar needs one more step. We will message you on WhatsApp at +91 {order.customer.phone} for photos and a proof before printing.
@@ -108,8 +129,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <div className="flex justify-between pt-3 text-xl font-semibold"><dt>Total</dt><dd className="text-acid">{formatINR(order.total)}</dd></div>
         </dl>
         <p className="mt-6 text-bone-dim">{paymentLine}</p>
-        {hasVk && order.cancellation && <div className="mt-5 border border-bone/15 p-4"><p className="font-semibold">Cancellation {order.cancellation.status.replaceAll("_", " ")}</p><p className="mt-2 text-sm text-bone-dim">{order.cancellation.quantity} calendar(s) · Cancellation charge {formatINR(order.cancellation.charge)} · Refund {formatINR(order.cancellation.refund)}</p>{order.refund_history?.map((r)=><p key={r.id} className="mt-2 text-xs text-bone-dim">Refund {formatINR(r.amount)} · {r.status} · {r.transaction_id ?? "Awaiting transaction confirmation"}</p>)}</div>}
-        {hasVk && !order.cancellation && <VKCancelForm orderId={order.id} quantity={order.items.reduce((n,line)=>n+(line.kind === "vk-edition" ? line.qty : 0),0)} paid={order.payment_method === "cod" ? order.booking_amount ?? 0 : order.total} perCalendar={VK_CANCELLATION_PER_CALENDAR} />}
+        {hasVk && order.cancellation && <div className="mt-5 border border-bone/15 p-4"><p className="font-semibold">Cancellation {order.cancellation.status.replaceAll("_", " ")}</p><p className="mt-2 text-sm text-bone-dim">{order.cancellation.quantity} calendar(s) · Cancellation charge {formatINR(order.cancellation.charge)} · Refund {formatINR(order.cancellation.refund)}</p>{cancelledLine && <p className="mt-1 text-sm text-bone-dim">{lineDetail(cancelledLine)}</p>}{order.cancellation.payment_confirmed === false && <p className="mt-1 text-sm text-bone-dim">No payment was confirmed when this request was made.</p>}{order.refund_history?.map((r)=><p key={r.id} className="mt-2 text-xs text-bone-dim">Refund {formatINR(r.amount)} · {r.status} · {r.transaction_id ?? "Awaiting transaction confirmation"}</p>)}</div>}
+        {hasVk && !order.cancellation && !cancelled && <VKCancelForm orderId={order.id} order={{ payment_method: order.payment_method, payment_status: order.payment_status, items: order.items, total: order.total, booking_amount: order.booking_amount, remaining_cod: order.remaining_cod }} />}
         <p className="mt-4 text-bone-dim">
           Delivering to {order.customer.city}, {order.customer.pincode}. {hasVk ? "Pre-orders are scheduled to begin dispatch within 2–3 days after launch; dispatch does not promise a delivery date." : `Expect it in ${SHIPPING.days} after dispatch.`}
         </p>

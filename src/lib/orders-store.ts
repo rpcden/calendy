@@ -36,7 +36,7 @@ export type Order = {
   remaining_cod?: number;
   preorder_discount?: number;
   dispatch_status?: string;
-  cancellation?: { quantity: number; charge: number; refund: number; status: "requested" | "approved" | "refund_processing" | "refunded" | "rejected" } | null;
+  cancellation?: { quantity: number; charge: number; refund: number; status: "requested" | "approved" | "refund_processing" | "refunded" | "rejected"; line_key?: string; payment_confirmed?: boolean; remaining_cod?: number } | null;
   refund_history?: { id: string; amount: number; status: string; transaction_id: string | null; created_at: string }[];
   courier: string | null;
   tracking_number: string | null;

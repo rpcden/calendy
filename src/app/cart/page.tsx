@@ -41,13 +41,17 @@ export default function CartPage() {
           {lines.map((l) => (
             <li key={l.key} className="grid grid-cols-[88px_1fr] gap-5 py-6 sm:grid-cols-[120px_1fr_auto]">
               <div className="flex items-center justify-center self-start bg-plum-2 p-3">
-                <CalendarArt
-                  themeId={lineThemeId(l)}
-                  variant={lineVariant(l)}
-                  title={l.kind === "custom" ? l.config.title : l.kind === "vk-edition" ? "VK Edition 2027" : undefined}
-                  month={l.kind === "custom" ? l.config.startMonth : 0}
-                  className="w-full"
-                />
+                {l.kind === "vk-edition" ? (
+                  <img src="/vk-edition/front-optimized.webp" alt="VK Edition 2027 front cover" width={640} height={526} className="h-auto w-full" />
+                ) : (
+                  <CalendarArt
+                    themeId={lineThemeId(l)}
+                    variant={lineVariant(l)}
+                    title={l.kind === "custom" ? l.config.title : undefined}
+                    month={l.kind === "custom" ? l.config.startMonth : 0}
+                    className="w-full"
+                  />
+                )}
               </div>
               <div>
                 <p className="display-md text-2xl">{lineTitle(l)}</p>
