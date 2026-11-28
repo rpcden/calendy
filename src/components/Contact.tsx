@@ -19,7 +19,7 @@ export default function Contact() {
         <div>
           <h2 className="display text-6xl md:text-8xl">Talk to a human</h2>
           <p className="mt-6 max-w-md text-xl">
-            Bulk orders, gifting, a design question. Send a message and we reply on WhatsApp, usually within a few hours.
+            Bulk orders, gifting or a question about your order. Send us a message on WhatsApp.
           </p>
           <p className="mt-6 font-semibold">
             Or email <a className="link" href={`mailto:${SITE.email}`}>{SITE.email}</a>

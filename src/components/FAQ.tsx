@@ -1,34 +1,32 @@
 import { SHIPPING } from "@/lib/site";
 import { formatINR } from "@/lib/format";
+import { VK_BOOKING_PER_CALENDAR, VK_CANCELLATION_PER_CALENDAR, VK_VARIANTS } from "@/lib/pricing";
 
+// Only confirmed terms for the VK Edition. Wording stays true before and after launch.
 const ITEMS = [
   {
-    q: "How long does delivery take?",
-    a: `Ready-made calendars dispatch within 2 days. Personalised ones need 4 to 5 days to print first. After dispatch, delivery takes ${SHIPPING.days}.`,
+    q: "Which sizes and finishes are there?",
+    a: `${VK_VARIANTS.large.label} (${VK_VARIANTS.large.size}) and ${VK_VARIANTS.small.label} (${VK_VARIANTS.small.size}), each in Matte or Glossy. The finish does not change the price.`,
   },
   {
-    q: "What does shipping cost?",
-    a: `Delivery is free above ${formatINR(SHIPPING.freeAbove)}. Below that it is a flat ${formatINR(SHIPPING.flat)} anywhere in India.`,
+    q: "When is the launch, and when do pre-orders dispatch?",
+    a: "The official launch is 5 December 2026. Pre-orders are scheduled to begin dispatch within 2–3 days after launch. Dispatch is not a delivery date.",
+  },
+  {
+    q: "When does the pre-order price end?",
+    a: "The 18% pre-order price ends at midnight IST as 5 December 2026 begins.",
+  },
+  {
+    q: "What does delivery cost?",
+    a: `Delivery is free on orders of ${formatINR(SHIPPING.freeAbove)} or more. Below that it is ${formatINR(SHIPPING.flat)}.`,
   },
   {
     q: "Can I pay on delivery?",
-    a: `Yes. Cash on Delivery adds ${formatINR(SHIPPING.codFee)} to the order. You can also pay online by UPI, card or netbanking.`,
+    a: `Yes. Pay a ${formatINR(VK_BOOKING_PER_CALENDAR)} booking advance per calendar through Razorpay, and the balance at delivery. You can also pay the full amount online.`,
   },
   {
-    q: "How do I add my own photos or names?",
-    a: "Use Personalise to set the cover title, the start month, the colours and the finish. After you order, we message you on WhatsApp to collect photos and confirm a proof before printing.",
-  },
-  {
-    q: "Can I cancel or change an order?",
-    a: "Ready-made orders can be cancelled until they dispatch. Personalised orders can be changed until you approve the proof.",
-  },
-  {
-    q: "What if it arrives damaged?",
-    a: "Send us a photo within 48 hours of delivery and we will reprint and resend it at no cost.",
-  },
-  {
-    q: "Which month does the calendar start?",
-    a: "Ready-made calendars run January to December. Personalised ones can start in any month.",
+    q: "Can I cancel an order?",
+    a: `You can request cancellation from your order page. The charge is ${formatINR(VK_CANCELLATION_PER_CALENDAR)} per cancelled calendar.`,
   },
 ];
 

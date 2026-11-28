@@ -1,0 +1,34 @@
+/* Scoped to the home page. Global tokens are reused, never redefined. */
+.stage { background:
+  radial-gradient(60% 45% at 50% 42%, rgb(58 26 110 / .95), transparent 75%),
+  radial-gradient(40% 30% at 85% 10%, rgb(47 91 255 / .22), transparent 70%),
+  var(--color-midnight); }
+.hanger { display:block; width:46%; height:1.75rem; margin-inline:auto; overflow:visible; }
+.sheets { position:relative; aspect-ratio:900/1479; perspective:1400px; box-shadow:0 30px 55px rgb(3 4 18 / .65); }
+.sheet { position:absolute; inset:0; width:100%; height:100%; }
+/* The outgoing month lifts away from the top wire, revealing the next one. */
+.turning { transform-origin:50% 0; backface-visibility:hidden; animation:turn .9s cubic-bezier(.45,.05,.4,1) both; }
+@keyframes turn { 0% { transform:rotateX(0); opacity:1; filter:brightness(1); } 100% { transform:rotateX(105deg); opacity:0; filter:brightness(.55); } }
+.binding { position:absolute; inset-inline:2%; height:11px; translate:0 -50%; z-index:3; pointer-events:none;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 7px, #e8e1d5 7px 9px, transparent 9px 12px, #e8e1d5 12px 14px, transparent 14px 22px),
+    linear-gradient(transparent 4px, #a9a69c 4px 7px, transparent 7px);
+  filter:drop-shadow(0 2px 1px rgb(0 0 0 / .7)); }
+.rail { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; overscroll-behavior-x:contain; }
+.rail::-webkit-scrollbar { display:none; }
+.rail > * { flex:0 0 auto; scroll-snap-align:start; }
+.tile { transition:transform .45s cubic-bezier(.2,.8,.2,1); }
+.tile:hover { transform:translateY(-8px) rotate(-1deg); }
+.halftone { background-image:radial-gradient(rgb(255 255 255 / .22) 1px, transparent 1.6px); background-size:14px 14px; }
+.bar { transition:translate .35s ease, visibility .35s; }
+.barHidden { translate:0 110%; visibility:hidden; }
+@supports (animation-timeline: view()) {
+  .reveal { animation:rise linear both; animation-timeline:view(); animation-range:entry 0% entry 35%; }
+}
+@keyframes rise { from { opacity:0; translate:0 34px; } }
+@media (prefers-reduced-motion: reduce) {
+  .turning { animation:none; display:none; }
+  .reveal { animation:none; }
+  .tile, .bar { transition:none; }
+  .tile:hover { transform:none; }
+}

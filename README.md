@@ -25,7 +25,6 @@ Next.js 15 + Tailwind 4 storefront for wall and desk calendars (ready-made and p
 - Products, prices, copy: src/lib/products.ts
 - Colour themes: src/lib/themes.ts
 - Calendar mockups are SVG (src/components/CalendarArt.tsx). To use real photos, swap the <CalendarArt> in ProductCard / ProductView for an <Image>.
-- Testimonials are placeholders: src/components/Testimonials.tsx
 
 ## Updating an order's status
 Change status, courier and tracking_number on the orders row in Supabase. The /order/[id] page reads it live.
